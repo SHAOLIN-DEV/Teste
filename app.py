@@ -3,305 +3,491 @@ import pandas as pd
 import numpy as np
 from datetime import datetime, timedelta
 import plotly.express as px
+import plotly.graph_objects as go
 
-# ------------------------------------------------------------------
-# Configuração
-# ------------------------------------------------------------------
 st.set_page_config(
-    page_title="AutoPrime · Vendas de Carros",
-    page_icon="🚗",
+    page_title="Stark Eats · Delivery",
+    page_icon="🍔",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-# ------------------------------------------------------------------
-# Dados fictícios
-# ------------------------------------------------------------------
+# ══════════════════════════════════════════════════════════════
+# CSS · TEMA STARK
+# ══════════════════════════════════════════════════════════════
+st.markdown("""<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600;700&display=swap');
+
+.stApp {
+    background: radial-gradient(circle at 20% 20%, #1a1f2e 0%, #0a0e1a 50%, #000000 100%);
+    font-family: 'Rajdhani', sans-serif;
+    color: #c9d1d9;
+}
+header[data-testid="stHeader"] { background: transparent; }
+
+[data-testid="stSidebar"] {
+    background: linear-gradient(180deg, #0a0e1a 0%, #1a0f0f 100%);
+    border-right: 2px solid #e62429;
+    box-shadow: 2px 0 20px rgba(230, 36, 41, 0.3);
+}
+
+h1, h2, h3 {
+    font-family: 'Orbitron', sans-serif !important;
+    color: #00d4ff !important;
+    text-shadow: 0 0 10px rgba(0, 212, 255, 0.5);
+    letter-spacing: 2px;
+}
+h1 { text-transform: uppercase; }
+h3 { font-size: 1.1rem !important; }
+
+[data-testid="stMetricValue"] {
+    color: #ffb800 !important;
+    font-family: 'Orbitron', sans-serif;
+    text-shadow: 0 0 15px rgba(255, 184, 0, 0.6);
+}
+[data-testid="stMetricLabel"] {
+    color: #00d4ff !important; text-transform: uppercase; letter-spacing: 1px;
+}
+[data-testid="stMetricDelta"] { color: #00ff88 !important; }
+
+.stButton > button {
+    background: linear-gradient(135deg, #e62429 0%, #8b0000 100%);
+    color: white; border: 1px solid #ffb800; border-radius: 4px;
+    font-family: 'Orbitron', sans-serif; letter-spacing: 1px;
+    text-transform: uppercase; transition: all 0.3s ease;
+    box-shadow: 0 0 10px rgba(230, 36, 41, 0.4);
+}
+.stButton > button:hover {
+    background: linear-gradient(135deg, #ffb800 0%, #e62429 100%);
+    box-shadow: 0 0 20px rgba(255, 184, 0, 0.8); transform: translateY(-2px);
+}
+
+[data-testid="stVerticalBlockBorderWrapper"] {
+    background: linear-gradient(135deg, rgba(10,14,26,0.9) 0%, rgba(26,15,15,0.8) 100%);
+    border: 1px solid #00d4ff; border-radius: 8px;
+    box-shadow: 0 0 15px rgba(0, 212, 255, 0.2), inset 0 0 20px rgba(0, 212, 255, 0.05);
+}
+
+[data-testid="stDataFrame"] { background: #0a0e1a; border: 1px solid #00d4ff; }
+
+input, select, textarea {
+    background: #0a0e1a !important; color: #00d4ff !important;
+    border: 1px solid #00d4ff !important;
+}
+
+hr { border-color: #e62429; }
+</style>""", unsafe_allow_html=True)
+
+# ══════════════════════════════════════════════════════════════
+# DADOS FICTÍCIOS
+# ══════════════════════════════════════════════════════════════
 @st.cache_data
-def gerar_dados():
-    np.random.seed(42)
-    marcas = {
-        "Toyota": ["Corolla", "Hilux", "Yaris", "RAV4", "SW4"],
-        "Honda": ["Civic", "HR-V", "City", "CR-V", "Fit"],
-        "Volkswagen": ["Golf", "Polo", "T-Cross", "Nivus", "Amarok"],
-        "Chevrolet": ["Onix", "Tracker", "S10", "Cruze", "Spin"],
-        "Hyundai": ["HB20", "Creta", "Tucson", "i30"],
-        "Fiat": ["Argo", "Pulse", "Toro", "Strada", "Mobi"],
-        "Jeep": ["Renegade", "Compass", "Commander"],
-        "Ford": ["Ka", "EcoSport", "Ranger", "Bronco"],
+def gerar_cardapio():
+    itens = {
+        "Burgers": [
+            ("Stark Burger", 42.90, "Blend 180g, cheddar, bacon e molho arc reator"),
+            ("Iron Cheese", 38.50, "Triple cheddar, carne 160g e cebola crispy"),
+            ("Arc Reactor BBQ", 46.90, "Costela desfiada, molho BBQ e onion rings"),
+            ("War Machine Bacon", 49.90, "Blend 200g, bacon duplo, cheddar e molho especial"),
+            ("Pepper Potts Classic", 35.90, "Blend 150g, queijo, alface, tomate e picles"),
+        ],
+        "Pizzas": [
+            ("Mark I Margherita", 52.90, "Molho artesanal, muçarela e manjericão fresco"),
+            ("Mark II Pepperoni", 58.90, "Muçarela, pepperoni fatiado e orégano"),
+            ("Mark III Quattro", 62.90, "Quatro queijos premium selecionados"),
+            ("Mark IV Supreme", 68.90, "Calabresa, cebola, azeitona e pimentão"),
+            ("Mark V Veggie", 55.90, "Abobrinha, berinjela, tomate e rúcula"),
+        ],
+        "Japonesa": [
+            ("Sushi Stark", 78.90, "Combinado com 20 peças variadas"),
+            ("Temaki Repulsor", 42.90, "Temaki de salmão com cream cheese"),
+            ("Hot Roll Arc", 48.90, "Hot roll empanado — 10 peças"),
+            ("Sashimi Premium", 89.90, "Sashimi de salmão — 15 fatias"),
+            ("Yakisoba HUD", 39.90, "Yakisoba de frango e legumes frescos"),
+        ],
+        "Bebidas": [
+            ("Smoothie Reactor", 18.90, "Frutas vermelhas, iogurte e mel"),
+            ("Suco Vibranium", 14.90, "Laranja, acerola e gengibre"),
+            ("Refri Stark", 8.90, "Lata 350ml gelada"),
+            ("Café Hulk", 12.90, "Expresso duplo encorpado"),
+            ("Milkshake Friday", 24.90, "Chocolate belga com chantilly"),
+        ],
+        "Sobremesas": [
+            ("Bolo Stark Tower", 22.90, "Bolo de chocolate em camadas"),
+            ("Donut Arc", 12.90, "Donut recheado com nutella"),
+            ("Brownie Mark VII", 18.90, "Brownie quente com sorvete"),
+            ("Sorvete JARVIS", 16.90, "Sorvete artesanal — 2 bolas"),
+            ("Cheesecake Pepper", 24.90, "Cheesecake com frutas vermelhas"),
+        ],
     }
-    cores = ["Prata", "Preto", "Branco", "Cinza", "Vermelho", "Azul"]
-    vendedores = ["Ana Souza", "Bruno Lima", "Carla Dias", "Diego Reis"]
-
-    hoje = datetime.today()
-    registros = []
-    for i in range(80):
-        marca = np.random.choice(list(marcas))
-        modelo = np.random.choice(marcas[marca])
-        ano = int(np.random.randint(2018, 2025))
-        preco = int(np.random.randint(45_000, 280_000))
-        status = np.random.choice(["Disponível", "Vendido", "Reservado"], p=[0.55, 0.35, 0.10])
-        entrada = hoje - timedelta(days=int(np.random.randint(0, 200)))
-        venda = entrada + timedelta(days=int(np.random.randint(5, 70))) if status == "Vendido" else pd.NaT
-        registros.append({
-            "id": f"CAR-{i+1:03d}",
-            "marca": marca,
-            "modelo": modelo,
-            "ano": ano,
-            "preco": preco,
-            "km": int(np.random.randint(0, 90_000)),
-            "cor": np.random.choice(cores),
-            "status": status,
-            "vendedor": np.random.choice(vendedores),
-            "data_entrada": entrada,
-            "data_venda": venda,
-        })
-    return pd.DataFrame(registros)
-
-
-@st.cache_data
-def gerar_leads():
-    np.random.seed(7)
-    nomes = ["João P.", "Maria S.", "Pedro A.", "Luiza M.", "Rafael T.",
-             "Beatriz C.", "Gustavo N.", "Fernanda L.", "Thiago R.", "Camila B."]
-    origens = ["Instagram", "Site", "Google Ads", "Indicação", "WhatsApp"]
-    etapas = ["Novo", "Em contato", "Test Drive", "Negociação", "Fechado"]
-    pesos = [0.30, 0.25, 0.20, 0.15, 0.10]
-    linhas = []
-    for i in range(40):
-        linhas.append({
-            "lead": f"#{1000+i}",
-            "nome": np.random.choice(nomes),
-            "origem": np.random.choice(origens),
-            "etapa": np.random.choice(etapas, p=pesos),
-            "interesse": np.random.choice(["SUV", "Sedã", "Hatch", "Picape"]),
-            "orcamento": int(np.random.randint(60_000, 250_000)),
-        })
+    linhas, i = [], 1
+    for cat, lst in itens.items():
+        for nome, preco, desc in lst:
+            linhas.append({"id": f"ITM-{i:03d}", "categoria": cat,
+                           "nome": nome, "preco": preco, "descricao": desc})
+            i += 1
     return pd.DataFrame(linhas)
 
 
-df = gerar_dados()
-leads = gerar_leads()
+@st.cache_data
+def gerar_pedidos(_cardapio, n=250):
+    np.random.seed(42)
+    hoje = datetime.now()
+    clientes = ["Tony S.", "Pepper P.", "Rhodey J.", "Happy H.", "Peter P.",
+                "Natasha R.", "Clint B.", "Bruce B.", "Thor O.", "Wanda M.",
+                "Vision", "Sam W.", "Bucky B.", "Carol D.", "Stephen S."]
+    entregadores = ["JARVIS", "FRIDAY", "KAREN", "EDITH", "ULTRON"]
+    status = ["Entregue", "Em rota", "Preparando", "Cancelado"]
+    pesos = [0.72, 0.12, 0.10, 0.06]
+    pagamentos = ["Pix", "Cartão", "Dinheiro"]
 
-# ------------------------------------------------------------------
-# Modal de detalhes do veículo
-# ------------------------------------------------------------------
-if hasattr(st, "dialog"):
-    @st.dialog("Detalhes do veículo")
-    def modal_carro(carro):
-        st.markdown(f"## {carro['marca']} {carro['modelo']} {carro['ano']}")
-        c1, c2 = st.columns(2)
-        c1.metric("Preço", f"R$ {carro['preco']:,.0f}".replace(",", "."))
-        c2.metric("Quilometragem", f"{carro['km']:,} km".replace(",", "."))
-        st.write(
-            f"**Cor:** {carro['cor']}  ·  **Status:** {carro['status']}  ·  "
-            f"**Vendedor:** {carro['vendedor']}"
+    pedidos = []
+    for i in range(n):
+        data = hoje - timedelta(
+            days=int(np.random.randint(0, 30)),
+            hours=int(np.random.randint(0, 24)),
+            minutes=int(np.random.randint(0, 60)),
         )
-        st.write(f"**Entrada no estoque:** {carro['data_entrada']:%d/%m/%Y}")
-        if pd.notna(carro["data_venda"]):
-            st.write(f"**Data da venda:** {carro['data_venda']:%d/%m/%Y}")
-        st.divider()
-        st.text_input("Seu nome")
-        st.text_input("Telefone / WhatsApp")
-        a, b = st.columns(2)
-        if a.button("📅 Agendar test drive", use_container_width=True):
-            st.success("Test drive agendado! (demo)")
-        if b.button("✖ Fechar", use_container_width=True):
-            st.session_state.pop("carro_sel", None)
-            st.rerun()
+        n_itens = int(np.random.randint(1, 5))
+        itens = _cardapio.sample(n_itens)
+        total = itens["preco"].sum()
+        st_ = np.random.choice(status, p=pesos)
+        tempo = int(np.random.randint(20, 65)) if st_ == "Entregue" else np.nan
+        pedidos.append({
+            "id": f"#STK-{2000+i:04d}",
+            "data": data,
+            "cliente": np.random.choice(clientes),
+            "entregador": np.random.choice(entregadores),
+            "itens": n_itens,
+            "total": round(total, 2),
+            "status": st_,
+            "pagamento": np.random.choice(pagamentos),
+            "tempo_entrega_min": tempo,
+            "avaliacao": round(np.random.uniform(3.5, 5.0), 1) if st_ == "Entregue" else np.nan,
+        })
+    return pd.DataFrame(pedidos)
 
-# ------------------------------------------------------------------
-# Páginas
-# ------------------------------------------------------------------
-def pagina_loja():
-    st.title("🏪 Vitrine")
-    st.caption("Filtre os veículos disponíveis e clique em um para ver os detalhes.")
 
-    c1, c2, c3, c4 = st.columns([2, 1.2, 1.2, 0.8])
-    busca = c1.text_input("🔍 Buscar marca ou modelo")
-    marcas_sel = c2.multiselect("Marca", sorted(df["marca"].unique()))
-    faixa = c3.slider("Faixa de preço (R$)", 0, 300_000, (0, 300_000), step=5_000)
-    ano_min = c4.number_input("Ano mín.", 2018, 2025, 2018)
+cardapio = gerar_cardapio()
+pedidos = gerar_pedidos(cardapio)
 
-    v = df[df["status"] == "Disponível"].copy()
+# ══════════════════════════════════════════════════════════════
+# HELPERS
+# ══════════════════════════════════════════════════════════════
+def apply_theme(fig):
+    fig.update_layout(
+        plot_bgcolor="rgba(0,0,0,0)",
+        paper_bgcolor="rgba(0,0,0,0)",
+        font=dict(color="#c9d1d9", family="Rajdhani"),
+        title_font=dict(color="#00d4ff", family="Orbitron", size=16),
+        xaxis=dict(gridcolor="rgba(0,212,255,0.15)", zerolinecolor="rgba(230,36,41,0.3)"),
+        yaxis=dict(gridcolor="rgba(0,212,255,0.15)", zerolinecolor="rgba(230,36,41,0.3)"),
+        margin=dict(l=20, r=20, t=50, b=20),
+    )
+    return fig
+
+
+if "cart" not in st.session_state:
+    st.session_state.cart = {}
+
+
+def add_to_cart(item):
+    cid = item["id"]
+    if cid in st.session_state.cart:
+        st.session_state.cart[cid]["qty"] += 1
+    else:
+        st.session_state.cart[cid] = {
+            "nome": item["nome"], "preco": item["preco"], "qty": 1
+        }
+
+
+def cart_total():
+    return sum(v["preco"] * v["qty"] for v in st.session_state.cart.values())
+
+
+def cart_count():
+    return sum(v["qty"] for v in st.session_state.cart.values())
+
+
+# ══════════════════════════════════════════════════════════════
+# PÁGINAS
+# ══════════════════════════════════════════════════════════════
+def pagina_cardapio():
+    st.markdown("""
+    <div style="background: linear-gradient(90deg, #e62429 0%, #ffb800 50%, #00d4ff 100%);
+                padding: 2px; border-radius: 10px; margin-bottom: 1.5rem;">
+        <div style="background: #0a0e1a; padding: 1.5rem; border-radius: 8px; text-align: center;">
+            <h1 style="color: #ffb800; font-family: Orbitron; margin: 0; letter-spacing: 6px; font-size: 2.5rem;">
+                STARK EATS
+            </h1>
+            <p style="color: #00d4ff; margin: 0.5rem 0 0 0; letter-spacing: 3px; font-size: 0.85rem;">
+                TECNOLOGIA DE PONTA · DELIVERY DE OUTRO NÍVEL
+            </p>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    col1, col2, col3 = st.columns([2, 1, 1])
+    busca = col1.text_input("🔍 Buscar item", placeholder="Ex: Stark Burger, Pizza...")
+    cat_sel = col2.selectbox("Categoria", ["Todas"] + sorted(cardapio["categoria"].unique()))
+    ordem = col3.selectbox("Ordenar por", ["Nome", "Preço ↓", "Preço ↑"])
+
+    base = cardapio.copy()
     if busca:
-        v = v[v["marca"].str.contains(busca, case=False) |
-              v["modelo"].str.contains(busca, case=False)]
-    if marcas_sel:
-        v = v[v["marca"].isin(marcas_sel)]
-    v = v[(v["preco"] >= faixa[0]) & (v["preco"] <= faixa[1]) & (v["ano"] >= ano_min)]
-    v = v.sort_values("data_entrada", ascending=False)
+        base = base[base["nome"].str.contains(busca, case=False) |
+                    base["descricao"].str.contains(busca, case=False)]
+    if cat_sel != "Todas":
+        base = base[base["categoria"] == cat_sel]
+    if ordem == "Preço ↓":
+        base = base.sort_values("preco", ascending=False)
+    elif ordem == "Preço ↑":
+        base = base.sort_values("preco")
+    else:
+        base = base.sort_values("nome")
 
-    st.markdown(f"**{len(v)} veículo(s) encontrado(s)**")
-    if v.empty:
-        st.warning("Nenhum veículo atende aos filtros.")
-        return
+    st.markdown(f"**{len(base)} item(ns) disponível(is)**")
 
-    cols = st.columns(3, gap="medium")
-    for i, (_, car) in enumerate(v.iterrows()):
-        with cols[i % 3]:
-            with st.container(border=True):
-                st.markdown(f"#### {car['marca']} {car['modelo']}")
-                st.caption(f"{car['ano']} · {car['cor']} · {car['km']:,} km".replace(",", "."))
-                st.markdown(f"### R$ {car['preco']:,.0f}".replace(",", "."))
-                if st.button("Ver detalhes", key=f"b_{car['id']}", use_container_width=True):
-                    st.session_state["carro_sel"] = car["id"]
-
-    if st.session_state.get("carro_sel"):
-        carro = df[df["id"] == st.session_state["carro_sel"]].iloc[0]
-        if hasattr(st, "dialog"):
-            modal_carro(carro)
-        else:
-            st.info(f"{carro['marca']} {carro['modelo']} — R$ {carro['preco']:,.0f}")
-            st.session_state.pop("carro_sel", None)
+    for i in range(0, len(base), 3):
+        cols = st.columns(3, gap="medium")
+        for j in range(3):
+            if i + j >= len(base):
+                break
+            item = base.iloc[i + j]
+            with cols[j]:
+                with st.container(border=True):
+                    st.markdown(f"### {item['nome']}")
+                    st.caption(f"⚡ {item['categoria']}")
+                    st.write(item["descricao"])
+                    st.markdown(f"#### 💰 R$ {item['preco']:.2f}")
+                    if st.button("➕ Adicionar", key=f"add_{item['id']}",
+                                 use_container_width=True):
+                        add_to_cart(item)
+                        st.toast(f"✅ {item['nome']} adicionado!", icon="🛒")
 
 
 def pagina_dashboard():
-    st.title("📊 Dashboard de Vendas")
-    st.caption("Visão geral do desempenho da concessionária.")
+    st.title("📊 Command Center")
+    st.caption("Métricas operacionais em tempo real · Stark Eats")
 
-    vendidos = df[df["status"] == "Vendido"]
-    disponiveis = df[df["status"] == "Disponível"]
-    reservados = df[df["status"] == "Reservado"]
+    hoje = pd.Timestamp.now().normalize()
+    ontem = hoje - pd.Timedelta(days=1)
+    pedidos_hoje = pedidos[pedidos["data"] >= hoje]
+    pedidos_ontem = pedidos[(pedidos["data"] >= ontem) & (pedidos["data"] < hoje)]
+    entregues = pedidos[pedidos["status"] == "Entregue"]
 
-    receita = vendidos["preco"].sum()
-    ticket = vendidos["preco"].mean() if len(vendidos) else 0
-    tempo = (vendidos["data_venda"] - vendidos["data_entrada"]).dt.days.mean()
+    receita = entregues["total"].sum()
+    ticket = entregues["total"].mean()
+    tempo_medio = entregues["tempo_entrega_min"].mean()
+    taxa = len(entregues) / len(pedidos) * 100
+    cancelados = (pedidos["status"] == "Cancelado").sum()
 
     k1, k2, k3, k4, k5 = st.columns(5)
-    k1.metric("🚗 Estoque disponível", len(disponiveis), f"{len(reservados)} reservados")
-    k2.metric("✅ Veículos vendidos", len(vendidos))
-    k3.metric("💰 Receita total", f"R$ {receita/1e6:.2f} M".replace(".", ","))
-    k4.metric("🎯 Ticket médio", f"R$ {ticket/1000:.0f} mil")
-    k5.metric("⏱️ Tempo médio de venda",
-              f"{tempo:.0f} dias" if pd.notna(tempo) else "—")
+    k1.metric("📦 Pedidos hoje", len(pedidos_hoje),
+              delta=len(pedidos_hoje) - len(pedidos_ontem))
+    k2.metric("💰 Receita total", f"R$ {receita/1000:.1f}k")
+    k3.metric("🎯 Ticket médio", f"R$ {ticket:.2f}")
+    k4.metric("⏱️ Tempo médio", f"{tempo_medio:.0f} min")
+    k5.metric("🚫 Cancelados", cancelados,
+              delta=f"{(1-taxa)*100:.1f}% risco", delta_color="inverse")
 
     st.divider()
 
     col1, col2 = st.columns(2)
     with col1:
-        vm = vendidos.dropna(subset=["data_venda"]).copy()
-        vm["mes"] = vm["data_venda"].dt.to_period("M").astype(str)
-        serie = vm.groupby("mes").size().reset_index(name="Vendas")
-        fig = px.bar(serie, x="mes", y="Vendas", title="Vendas por mês", text="Vendas")
-        fig.update_traces(textposition="outside")
-        st.plotly_chart(fig, use_container_width=True)
+        hj = entregues.copy()
+        hj["hora"] = hj["data"].dt.hour
+        por_hora = hj.groupby("hora").size().reset_index(name="Pedidos")
+        fig = px.area(por_hora, x="hora", y="Pedidos",
+                      title="Fluxo de pedidos por hora",
+                      color_discrete_sequence=["#00d4ff"])
+        fig.update_traces(line=dict(width=3), fill="tozeroy",
+                          fillcolor="rgba(0, 212, 255, 0.15)")
+        st.plotly_chart(apply_theme(fig), use_container_width=True)
+
     with col2:
-        rm = vendidos.groupby("marca")["preco"].sum().sort_values().reset_index()
-        fig = px.bar(rm, x="preco", y="marca", orientation="h", title="Receita por marca")
-        fig.update_layout(xaxis_title="Receita (R$)", yaxis_title="")
-        st.plotly_chart(fig, use_container_width=True)
+        ult7 = entregues[entregues["data"] >= pd.Timestamp.now() - pd.Timedelta(days=7)].copy()
+        ult7["dia"] = ult7["data"].dt.strftime("%d/%m")
+        por_dia = (ult7.groupby("dia")
+                   .agg(Pedidos=("id", "count"), Receita=("total", "sum"))
+                   .reset_index())
+        fig = px.bar(por_dia, x="dia", y="Receita",
+                     title="Receita · últimos 7 dias",
+                     color_discrete_sequence=["#ffb800"])
+        st.plotly_chart(apply_theme(fig), use_container_width=True)
 
     col1, col2 = st.columns(2)
     with col1:
-        sc = df["status"].value_counts().reset_index()
+        sc = pedidos["status"].value_counts().reset_index()
         sc.columns = ["Status", "Qtd"]
-        fig = px.pie(sc, names="Status", values="Qtd", hole=0.55,
-                     title="Composição do estoque")
-        st.plotly_chart(fig, use_container_width=True)
+        colors = {"Entregue": "#00ff88", "Em rota": "#00d4ff",
+                  "Preparando": "#ffb800", "Cancelado": "#e62429"}
+        fig = px.pie(sc, names="Status", values="Qtd", hole=0.6,
+                     title="Status dos pedidos", color="Status",
+                     color_discrete_map=colors)
+        st.plotly_chart(apply_theme(fig), use_container_width=True)
+
     with col2:
-        top = (vendidos.groupby(["marca", "modelo"]).size()
-               .reset_index(name="Qtd").sort_values("Qtd", ascending=False).head(8))
-        top["Veículo"] = top["marca"] + " " + top["modelo"]
-        fig = px.bar(top, x="Qtd", y="Veículo", orientation="h",
-                     title="Top 8 modelos vendidos")
-        st.plotly_chart(fig, use_container_width=True)
+        top = (entregues.groupby("entregador")
+               .agg(Entregas=("id", "count"))
+               .reset_index().sort_values("Entregas"))
+        fig = px.bar(top, x="Entregas", y="entregador", orientation="h",
+                     title="Top entregadores",
+                     color_discrete_sequence=["#e62429"])
+        st.plotly_chart(apply_theme(fig), use_container_width=True)
 
-    st.subheader("🏆 Ranking de vendedores")
-    rank = (vendidos.groupby("vendedor")
-            .agg(Vendas=("id", "count"), Receita=("preco", "sum"), Ticket=("preco", "mean"))
-            .sort_values("Receita", ascending=False).reset_index())
-    rank["Receita"] = rank["Receita"].map(lambda x: f"R$ {x:,.0f}".replace(",", "."))
-    rank["Ticket"] = rank["Ticket"].map(lambda x: f"R$ {x:,.0f}".replace(",", "."))
-    st.dataframe(rank, use_container_width=True, hide_index=True)
+    st.divider()
+    st.subheader("💳 Formas de pagamento")
+    pg = entregues.groupby("pagamento").agg(
+        Qtd=("id", "count"), Valor=("total", "sum")).reset_index()
+    c1, c2 = st.columns(2)
+    with c1:
+        fig = px.bar(pg, x="pagamento", y="Qtd", color="pagamento",
+                     title="Volume por método",
+                     color_discrete_sequence=["#00d4ff", "#ffb800", "#e62429"])
+        fig.update_layout(showlegend=False)
+        st.plotly_chart(apply_theme(fig), use_container_width=True)
+    with c2:
+        fig = px.pie(pg, names="pagamento", values="Valor",
+                     title="Receita por método",
+                     color_discrete_sequence=["#00d4ff", "#ffb800", "#e62429"])
+        st.plotly_chart(apply_theme(fig), use_container_width=True)
 
 
-def pagina_estoque():
-    st.title("📦 Gestão de Estoque")
-    st.caption("Todos os veículos cadastrados. Filtre e exporte se quiser.")
+def pagina_pedidos():
+    st.title("📋 Gestão de Pedidos")
+    st.caption("Todos os pedidos registrados · exportação em CSV disponível")
 
     c1, c2, c3 = st.columns(3)
-    st_sel = c1.multiselect("Status", df["status"].unique().tolist(),
-                            default=df["status"].unique().tolist())
-    v_sel = c2.multiselect("Vendedor", df["vendedor"].unique().tolist())
-    busca = c3.text_input("Buscar (marca, modelo ou ID)")
+    st_sel = c1.multiselect("Status", pedidos["status"].unique().tolist(),
+                            default=pedidos["status"].unique().tolist())
+    ent_sel = c2.multiselect("Entregador", pedidos["entregador"].unique().tolist())
+    busca = c3.text_input("Buscar (cliente ou ID)")
 
-    base = df[df["status"].isin(st_sel)]
-    if v_sel:
-        base = base[base["vendedor"].isin(v_sel)]
+    base = pedidos[pedidos["status"].isin(st_sel)]
+    if ent_sel:
+        base = base[base["entregador"].isin(ent_sel)]
     if busca:
-        base = base[
-            base["marca"].str.contains(busca, case=False) |
-            base["modelo"].str.contains(busca, case=False) |
-            base["id"].str.contains(busca, case=False)
-        ]
+        base = base[base["cliente"].str.contains(busca, case=False) |
+                    base["id"].str.contains(busca, case=False)]
 
-    st.markdown(f"**{len(base)} registro(s)**")
+    base = base.sort_values("data", ascending=False)
+    st.markdown(f"**{len(base)} pedido(s) encontrado(s)**")
 
     visao = base.copy()
-    visao["data_entrada"] = visao["data_entrada"].dt.strftime("%d/%m/%Y")
-    visao["data_venda"] = visao["data_venda"].dt.strftime("%d/%m/%Y").fillna("—")
-    visao["preco"] = visao["preco"].map(lambda x: f"R$ {x:,.0f}".replace(",", "."))
+    visao["data"] = visao["data"].dt.strftime("%d/%m/%Y %H:%M")
+    visao["total"] = visao["total"].map(lambda x: f"R$ {x:.2f}")
+    visao["tempo_entrega_min"] = visao["tempo_entrega_min"].fillna(0).astype(int).astype(str) + " min"
+    visao["avaliacao"] = visao["avaliacao"].fillna(0)
     st.dataframe(visao, use_container_width=True, hide_index=True, height=500)
 
     st.download_button(
         "⬇️ Baixar CSV",
         base.to_csv(index=False).encode("utf-8"),
-        "estoque.csv",
-        "text/csv",
-        use_container_width=True,
+        "pedidos.csv", "text/csv", use_container_width=True,
     )
 
 
-def pagina_leads():
-    st.title("👥 Leads & CRM")
-    st.caption("Pipeline de oportunidades e canais de aquisição.")
+def pagina_entregadores():
+    st.title("🛵 Frota de Entregadores")
+    st.caption("Performance e status em tempo real")
 
-    col1, col2 = st.columns(2)
-    with col1:
-        funil = (leads["etapa"].value_counts()
-                 .reindex(["Novo", "Em contato", "Test Drive", "Negociação", "Fechado"])
-                 .reset_index())
-        funil.columns = ["Etapa", "Qtd"]
-        fig = px.funnel(funil, x="Qtd", y="Etapa", title="Funil de vendas")
-        st.plotly_chart(fig, use_container_width=True)
-    with col2:
-        origem = leads["origem"].value_counts().reset_index()
-        origem.columns = ["Origem", "Qtd"]
-        fig = px.pie(origem, names="Origem", values="Qtd", hole=0.5,
-                     title="Origem dos leads")
-        st.plotly_chart(fig, use_container_width=True)
+    stats = (pedidos[pedidos["status"] == "Entregue"]
+             .groupby("entregador")
+             .agg(Entregas=("id", "count"),
+                  Tempo=("tempo_entrega_min", "mean"),
+                  Avaliacao=("avaliacao", "mean"),
+                  Receita=("total", "sum"))
+             .reset_index())
 
-    k1, k2, k3 = st.columns(3)
-    fechados = int((leads["etapa"] == "Fechado").sum())
-    k1.metric("Total de leads", len(leads))
-    k2.metric("Convertidos", fechados, f"{fechados/len(leads)*100:.0f}% de conversão")
-    k3.metric("Orçamento médio", f"R$ {leads['orcamento'].mean()/1000:.0f} mil")
+    np.random.seed(1)
+    stats["Status"] = np.random.choice(
+        ["Disponível", "Em rota", "Offline"], len(stats), p=[0.5, 0.35, 0.15])
 
-    st.subheader("📋 Lista de leads")
-    st.dataframe(leads, use_container_width=True, hide_index=True, height=400)
+    cols = st.columns(len(stats), gap="medium")
+    for i, (_, row) in enumerate(stats.iterrows()):
+        with cols[i]:
+            with st.container(border=True):
+                st.markdown(f"### {row['entregador']}")
+                icone = {"Disponível": "🟢", "Em rota": "🟡", "Offline": "⚫"}
+                st.write(f"{icone[row['Status']]} **{row['Status']}**")
+                st.metric("Entregas", int(row["Entregas"]))
+                st.metric("Tempo médio", f"{row['Tempo']:.0f} min")
+                st.metric("Avaliação", f"⭐ {row['Avaliacao']:.1f}")
 
-
-# ------------------------------------------------------------------
-# Sidebar + roteamento
-# ------------------------------------------------------------------
-with st.sidebar:
-    st.title("🚗 AutoPrime")
-    st.caption("Concessionária multimarcas")
     st.divider()
+    st.subheader("📊 Comparativo · Tempo × Avaliação × Volume")
+    fig = px.scatter(stats, x="Tempo", y="Avaliacao", size="Entregas",
+                     color="entregador", hover_name="entregador",
+                     color_discrete_sequence=["#00d4ff", "#ffb800",
+                                              "#e62429", "#00ff88", "#a855f7"])
+    st.plotly_chart(apply_theme(fig), use_container_width=True)
+
+    st.subheader("📈 Ranking")
+    rank = stats.sort_values("Entregas", ascending=False).copy()
+    rank["Receita"] = rank["Receita"].map(lambda x: f"R$ {x:.2f}")
+    rank["Avaliacao"] = rank["Avaliacao"].map(lambda x: f"⭐ {x:.1f}")
+    rank["Tempo"] = rank["Tempo"].map(lambda x: f"{x:.0f} min")
+    st.dataframe(rank[["entregador", "Status", "Entregas", "Tempo", "Avaliacao", "Receita"]],
+                 use_container_width=True, hide_index=True)
+
+
+def pagina_clientes():
+    st.title("👥 Base de Clientes")
+    st.caption("Ranking de consumo · LTV e frequência")
+
+    cli = (pedidos.groupby("cliente")
+           .agg(Pedidos=("id", "count"),
+                Gasto=("total", "sum"),
+                Ticket=("total", "mean"),
+                Ultimo=("data", "max"))
+           .reset_index().sort_values("Gasto", ascending=False))
+
+    c1, c2, c3 = st.columns(3)
+    c1.metric("👥 Total clientes", len(cli))
+    c2.metric("💎 Top cliente", cli.iloc[0]["cliente"])
+    c3.metric("💰 Maior LTV", f"R$ {cli.iloc[0]['Gasto']:.2f}")
+
+    st.divider()
+
+    visao = cli.copy()
+    visao["Gasto"] = visao["Gasto"].map(lambda x: f"R$ {x:.2f}")
+    visao["Ticket"] = visao["Ticket"].map(lambda x: f"R$ {x:.2f}")
+    visao["Ultimo"] = visao["Ultimo"].dt.strftime("%d/%m/%Y")
+    st.dataframe(visao, use_container_width=True, hide_index=True)
+
+    st.subheader("🏆 Top 10 clientes por gasto")
+    fig = px.bar(cli.head(10), x="Gasto", y="cliente", orientation="h",
+                 color_discrete_sequence=["#ffb800"])
+    st.plotly_chart(apply_theme(fig), use_container_width=True)
+
+
+# ══════════════════════════════════════════════════════════════
+# SIDEBAR · CARRINHO
+# ══════════════════════════════════════════════════════════════
+with st.sidebar:
+    st.markdown("""
+    <div style="text-align: center; margin-bottom: 1rem;">
+        <div style="font-family: Orbitron; font-size: 1.4rem;
+                    background: linear-gradient(90deg, #e62429, #ffb800);
+                    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+                    font-weight: 900; letter-spacing: 3px;">
+            STARK EATS
+        </div>
+        <div style="color: #00d4ff; font-size: 0.72rem; letter-spacing: 2px;">
+            DELIVERY SYSTEM v2.0
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
+
     pagina = st.radio(
         "Navegação",
-        ["🏪 Loja", "📊 Dashboard", "📦 Estoque", "👥 Leads & CRM"],
+        ["🍔 Cardápio", "📊 Dashboard", "📋 Pedidos",
+         "🛵 Entregadores", "👥 Clientes"],
         label_visibility="collapsed",
     )
-    st.divider()
-    st.caption("🧪 Ambiente de demonstração — dados fictícios.")
 
-if pagina == "🏪 Loja":
-    pagina_loja()
-elif pagina == "📊 Dashboard":
-    pagina_dashboard()
-elif pagina == "📦 Estoque":
-    pagina_estoque()
-else:
-    pagina_leads()
+    st.divider()
+
+    if st.session_state.cart:
+        st.markdown(f"### 🛒 Carrinho ({cart_count()})")
+        for cid, item in list(st.session_state.cart.it

@@ -490,4 +490,36 @@ with st.sidebar:
 
     if st.session_state.cart:
         st.markdown(f"### 🛒 Carrinho ({cart_count()})")
-        for cid, item in list(st.session_state.cart.it
+        for cid, item in list(st.session_state.cart.items()):
+            c1, c2, c3 = st.columns([4, 2, 1])
+            c1.caption(f"**{item['nome']}** x{item['qty']}")
+            c2.caption(f"R$ {item['preco']*item['qty']:.2f}")
+            if c3.button("✖", key=f"del_{cid}"):
+                del st.session_state.cart[cid]
+                st.rerun()
+        st.markdown(f"**💰 Total: R$ {cart_total():.2f}**")
+        if st.button("🚀 Finalizar Pedido", use_container_width=True):
+            total, qtd = cart_total(), cart_count()
+            st.session_state.cart = {}
+            st.toast(f"✅ Pedido confirmado! {qtd} item(ns) · R$ {total:.2f}", icon="🚀")
+            st.rerun()
+    else:
+        st.caption("🛒 Carrinho vazio")
+
+    st.divider()
+    st.caption("⚡ Powered by Stark Industries")
+    st.caption("🧪 Ambiente de demonstração")
+
+# ══════════════════════════════════════════════════════════════
+# ROTEAMENTO
+# ══════════════════════════════════════════════════════════════
+if pagina == "🍔 Cardápio":
+    pagina_cardapio()
+elif pagina == "📊 Dashboard":
+    pagina_dashboard()
+elif pagina == "📋 Pedidos":
+    pagina_pedidos()
+elif pagina == "🛵 Entregadores":
+    pagina_entregadores()
+else:
+    pagina_clientes()
